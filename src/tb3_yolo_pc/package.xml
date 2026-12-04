@@ -12,6 +12,9 @@
   <exec_depend>tb3_yolo_capture</exec_depend>
   <exec_depend>tb3_yolo_mapper</exec_depend>
   <exec_depend>tb3_yolo_planner</exec_depend>
+  <exec_depend>nav2_map_server</exec_depend>
+  <exec_depend>nav2_lifecycle_manager</exec_depend>
+  <exec_depend>rviz2</exec_depend>
 
   <depend>rclcpp</depend>
   <depend>geometry_msgs</depend>

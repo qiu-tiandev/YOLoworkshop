@@ -26,4 +26,9 @@ install(
   DESTINATION share/${PROJECT_NAME}/
 )
 
+install(
+  PROGRAMS scripts/map_annotations.py
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 ament_package()

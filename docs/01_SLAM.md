@@ -29,6 +29,8 @@
 
 [8&emsp;Map the Playing Field with SLAM](#8map-the-playing-field-with-slam)
 
+&emsp;[8.1&emsp;Reading the RViz Display](#81reading-the-rviz-display)
+
 [9&emsp;Localize the Robot](#9localize-the-robot)
 
 # 1&emsp;Background
@@ -244,6 +246,30 @@ We will now begin mapping the playing field with SLAM. This is to create a map t
     ```
 
 12. You may now stop the SLAM algorithm in terminal **CmpB** with `Ctrl+C`. Only the `robot.sh` should be running in terminal **RbtA**.
+
+## 8.1&emsp;Reading the RViz Display
+
+`./slam.sh` loads the SLAM view from `src/tb3_yolo_pc/rviz/slam.rviz`. It is configured for this robot's RPLiDAR C1 and Cartographer, so the useful displays are already enabled:
+
+- **LaserScan** (cyan points) is the raw `/scan`. It uses *Best Effort* QoS, which is what the LiDAR driver publishes. If the points are missing, check that `robot.sh` is still running in terminal **RbtA**.
+- **Map** (grey, white and black cells) is Cartographer's `/map`. It uses *Transient Local* QoS, so the latest map still appears if RViz is restarted while SLAM is running.
+- **Cartographer → scan_matched_points2** (green) are the LiDAR points after Cartographer has aligned them. They should sit on the walls of the map. A growing offset between the green points and the map means the robot is losing track of its position; slow down and make sure corners stay visible.
+- **Cartographer → Trajectories** is the estimated path travelled by the robot. If the path keeps folding back over itself, scan matching is struggling.
+- **TF** shows only the main frames (`map`, `odom`, `base_footprint`, `base_link` and `base_scan`) to keep the view readable. The **Navigation** group is disabled during SLAM because no planner or costmap is running yet.
+
+If the view is empty, first confirm that **Fixed Frame** is `map` and that `robot.sh` is running. If the map appears but the scan does not, the LiDAR is usually not publishing or the scan QoS does not match.
+
+To view a saved map later without bringing up the robot, run:
+
+```bash
+./view_map.sh
+```
+
+This starts `nav2_map_server` with `map.yaml` and opens RViz with only the **Grid** and **Map** displays. To view a different map, pass its YAML file:
+
+```bash
+./view_map.sh /path/to/another_map.yaml
+```
 
 # 9&emsp;Localize the Robot
 

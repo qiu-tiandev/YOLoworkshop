@@ -11,6 +11,8 @@
 
 [2&emsp;Shutting Down the Robot](#2shutting-down-the-robot)
 
+[3&emsp;RViz Shows No Map or Scan](#3rviz-shows-no-map-or-scan)
+
 # 1&emsp;Robot Not Behaving
 
 1. Interrupt all operations in all terminals using `Ctrl+C`.
@@ -69,3 +71,13 @@ To swtich off the robot, turn off the Raspberry Pi first, before flipping the sw
 2. Wait for about 5 seconds, and until the Raspberry Pi's LED has turned red and stopped blinking.
 
 3. Flip the switch on the OpenCR board to the left.
+
+# 3&emsp;RViz Shows No Map or Scan
+
+1. Check that **Fixed Frame** in RViz is `map`. The SLAM view is only valid in the `map` frame.
+
+2. If the **Map** display is empty, confirm that `./slam.sh` is still running in terminal **CmpB**. The occupancy grid is only published while Cartographer is running. Restarting RViz is safe because `/map` is subscribed with *Transient Local* QoS.
+
+3. If the **LaserScan** display is empty, confirm that `robot.sh` is still running in terminal **RbtA** and that its output contains `Start` from the `rplidar_ros` node. The scan is subscribed with *Best Effort* QoS to match the LiDAR driver.
+
+4. If RViz reports `No transform from [base_scan] to [map]`, wait a few seconds for Cartographer to publish the `map` → `odom` transform. If it persists, restart `robot.sh` and then `./slam.sh`.
