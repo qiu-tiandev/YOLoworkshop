@@ -4,7 +4,7 @@ cd $WORKSPACE
 
 source params.sh
 
-ros2 run nav2_map_server map_saver_cli -f $WORKSPACE/map
+# ros2 run nav2_map_server map_saver_cli -f $WORKSPACE/map
 
 SOURCE_DIR=$WORKSPACE/map.yaml
 DEST_DIR=robot@$ROBOT_IP:/home/robot/tb3_yolo_rbt/src/tb3_yolo_bringup/maps/
