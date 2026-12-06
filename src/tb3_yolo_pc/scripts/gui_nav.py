@@ -11,6 +11,9 @@ shells around :class:`NavigationHost`.
 from __future__ import annotations
 
 import math
+import os
+import re
+import sys
 import threading
 import time
 from dataclasses import dataclass, replace
@@ -18,6 +21,11 @@ from enum import Enum
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from astar import OccupancyMap, ang_diff, densify_path
+
+try:
+    import yaml
+except ImportError:  # ROS 2 and ultralytics both install PyYAML in practice
+    yaml = None
 
 Point = Tuple[float, float]
 
@@ -162,8 +170,107 @@ class Waypoint:
         )
 
 
-# Class ids published by ``tasks/yolo.py`` on ``/yolo/result``.
-YOLO_CLASS_NAMES = {0: "bottle", 1: "duster", 2: "box"}
+# Fallback class names, used only when the dataset YAML cannot be read.  The
+# real names come from the YOLO dataset (``names:`` in ``train_yolo/datasets.yaml``)
+# because ``/yolo/result`` carries only the class id.
+DEFAULT_CLASS_NAMES = {0: "bottle", 1: "duster", 2: "box"}
+CLASSES_FILE = os.path.join("train_yolo", "datasets.yaml")
+
+
+def _class_name_paths() -> List[str]:
+    here = os.path.dirname(os.path.abspath(__file__))
+    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(here)))
+    return [
+        os.path.join(repo_root, CLASSES_FILE),
+        os.path.join(os.getcwd(), CLASSES_FILE),
+    ]
+
+
+def _clean_scalar(value: str) -> str:
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+        return value[1:-1]
+    return value.split(" #", 1)[0].strip()
+
+
+def _parse_names_text(text: str) -> Dict[int, str]:
+    """Read the ``names:`` block without PyYAML (simple map or list)."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        match = re.match(r"^(\s*)names\s*:\s*(.*)$", line)
+        if match is None:
+            continue
+        base_indent = len(match.group(1))
+        inline = match.group(2).strip()
+        if inline.startswith("[") and inline.endswith("]"):
+            items = inline[1:-1].split(",")
+            return {
+                position: _clean_scalar(item)
+                for position, item in enumerate(items)
+                if item.strip()
+            }
+        names: Dict[int, str] = {}
+        for entry in lines[index + 1 :]:
+            if not entry.strip() or entry.lstrip().startswith("#"):
+                continue
+            indent = len(entry) - len(entry.lstrip())
+            if indent <= base_indent:
+                break
+            keyed = re.match(r"^\s+(\d+)\s*:\s*(.+?)\s*$", entry)
+            if keyed is not None:
+                names[int(keyed.group(1))] = _clean_scalar(keyed.group(2))
+                continue
+            item = re.match(r"^\s*-\s*(.+?)\s*$", entry)
+            if item is not None:
+                names[len(names)] = _clean_scalar(item.group(1))
+        return names
+    return {}
+
+
+def _names_from_data(data: object) -> Dict[int, str]:
+    if not isinstance(data, dict):
+        return {}
+    names = data.get("names")
+    if isinstance(names, dict):
+        try:
+            return {int(key): str(value) for key, value in names.items()}
+        except (TypeError, ValueError):
+            return {}
+    if isinstance(names, list):
+        return {index: str(value) for index, value in enumerate(names)}
+    return {}
+
+
+def load_class_names(path: Optional[str] = None) -> Dict[int, str]:
+    """Return ``{class id: name}`` from a YOLO dataset YAML.
+
+    With no *path*, ``train_yolo/datasets.yaml`` is looked for at the repository
+    root and in the current directory.  The built-in ``DEFAULT_CLASS_NAMES`` is
+    only returned when no file provides a ``names:`` section.
+    """
+    candidates = [path] if path else _class_name_paths()
+    for candidate in candidates:
+        try:
+            with open(candidate, encoding="utf-8") as handle:
+                text = handle.read()
+        except OSError:
+            continue
+        names: Dict[int, str] = {}
+        if yaml is not None:
+            try:
+                names = _names_from_data(yaml.safe_load(text))
+            except Exception:
+                names = {}
+        if not names:
+            names = _parse_names_text(text)
+        if names:
+            return dict(sorted(names.items()))
+    if path:
+        print(
+            f"warning: no class names found in {path}; using built-in names",
+            file=sys.stderr,
+        )
+    return dict(DEFAULT_CLASS_NAMES)
 
 
 @dataclass(frozen=True)

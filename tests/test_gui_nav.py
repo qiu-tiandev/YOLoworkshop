@@ -3,17 +3,23 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import math
 import os
 import sys
+import tempfile
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "src", "tb3_yolo_pc", "scripts"))
 
+import gui_nav  # noqa: E402
 from gui_nav import (  # noqa: E402
+    DEFAULT_CLASS_NAMES,
     ControllerParams,
     NavigationHost,
     Phase,
@@ -22,6 +28,7 @@ from gui_nav import (  # noqa: E402
     RuleStep,
     Waypoint,
     ang_diff,
+    load_class_names,
     lookahead_point,
 )
 
@@ -748,6 +755,50 @@ class NavigationHostTest(unittest.TestCase):
         self.assertAlmostEqual(ang_diff(0.1, -0.1), 0.2, places=6)
         self.assertAlmostEqual(ang_diff(-0.1, 0.1), -0.2, places=6)
         self.assertAlmostEqual(ang_diff(math.pi - 0.1, -math.pi + 0.1), -0.2, places=6)
+
+
+class ClassNamesTest(unittest.TestCase):
+    """Class names come from the dataset YAML, not the source code."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+
+    def write(self, text: str) -> str:
+        path = os.path.join(self._tmp.name, "datasets.yaml")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        return path
+
+    def test_repo_dataset_names_are_loaded(self):
+        names = load_class_names()
+        self.assertEqual(names, {0: "bottle", 1: "duster", 2: "box"})
+
+    def test_mapping_form_accepts_new_classes(self):
+        path = self.write("path: data\nnames:\n  0: cup\n  4: can\n")
+        names = load_class_names(path)
+        self.assertEqual(names, {0: "cup", 4: "can"})
+        self.assertTrue(Rule("cup").matches(0, names[0]))
+        self.assertFalse(Rule("bottle").matches(0, names[0]))
+
+    def test_list_form(self):
+        path = self.write("names: [cup, can]\n")
+        self.assertEqual(load_class_names(path), {0: "cup", 1: "can"})
+
+    def test_missing_file_falls_back_to_defaults(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            names = load_class_names(os.path.join(self._tmp.name, "missing.yaml"))
+        self.assertEqual(names, DEFAULT_CLASS_NAMES)
+
+    def test_parser_without_pyyaml_handles_indentation(self):
+        path = self.write("  path: data\n  names:\n    0: cup\n    1: can\n")
+        with mock.patch.object(gui_nav, "yaml", None):
+            self.assertEqual(load_class_names(path), {0: "cup", 1: "can"})
+
+    def test_repo_file_without_pyyaml(self):
+        with mock.patch.object(gui_nav, "yaml", None):
+            names = load_class_names()
+        self.assertEqual(names, {0: "bottle", 1: "duster", 2: "box"})
 
 
 if __name__ == "__main__":

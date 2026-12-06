@@ -28,7 +28,7 @@ from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
 
 from astar import quaternion_to_yaw
-from gui_nav import YOLO_CLASS_NAMES, NavigationHost, Phase
+from gui_nav import NavigationHost, Phase
 
 
 class RosBridge(Node):
@@ -44,6 +44,7 @@ class RosBridge(Node):
         base_frame: str = "base_link",
         mission_event_topic: str = "nav_gui/mission_event",
         detection_topic: str = "yolo/result",
+        class_names: Optional[Dict[int, str]] = None,
         rate_hz: float = 20.0,
     ) -> None:
         super().__init__("nav_gui")
@@ -68,6 +69,7 @@ class RosBridge(Node):
         # tasks/yolo.py publishes Int64MultiArray([class_id]) on yolo/result,
         # with -1 when nothing is seen.
         self._detection_topic = detection_topic
+        self._class_names = dict(class_names or {})
         self._last_class_id = -2
         self.create_subscription(
             Int64MultiArray, detection_topic, self._on_detection, 10
@@ -175,7 +177,7 @@ class RosBridge(Node):
             return
         class_id = int(data[0])
         name = (
-            YOLO_CLASS_NAMES.get(class_id, f"class {class_id}")
+            self._class_names.get(class_id, f"class {class_id}")
             if class_id >= 0
             else ""
         )

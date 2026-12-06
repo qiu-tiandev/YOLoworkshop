@@ -38,7 +38,6 @@ if HERE not in sys.path:
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 
 from gui_nav import (  # noqa: E402
-    YOLO_CLASS_NAMES,
     ControllerParams,
     NavigationHost,
     Phase,
@@ -46,6 +45,7 @@ from gui_nav import (  # noqa: E402
     Rule,
     RuleStep,
     Waypoint,
+    load_class_names,
 )
 
 Point = Tuple[float, float]
@@ -453,9 +453,11 @@ class MissionControl:
         quit_after: float = 0.0,
         demo_goal: Optional[Point] = None,
         tab: str = "mission",
+        class_names: Optional[Dict[int, str]] = None,
     ) -> None:
         self.root = root
         self.host = host
+        self._class_names = dict(class_names) if class_names else load_class_names()
         self.bridge = bridge
         self.offline = offline
         self.map_name = map_name
@@ -894,7 +896,7 @@ class MissionControl:
             child.destroy()
         self._rule_vars = []
         self._rule_inputs = []
-        classes = ["any"] + list(YOLO_CLASS_NAMES.values())
+        classes = ["any"] + list(self._class_names.values())
         for index, (detect, steps) in enumerate(values):
             self._build_rule_row(index, detect, list(steps), classes)
         self._rules_editable = None
@@ -1952,6 +1954,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         help="Int64MultiArray topic published by tasks/yolo.py",
     )
     parser.add_argument(
+        "--classes-file",
+        default=None,
+        help="YOLO dataset YAML with the class names (default: train_yolo/datasets.yaml)",
+    )
+    parser.add_argument(
         "--cmd-vel-type",
         choices=["auto", "twist", "twist_stamped"],
         default="auto",
@@ -1973,6 +1980,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     map_path = os.path.abspath(os.path.expanduser(args.map))
     if not os.path.isfile(map_path):
         parser.error(f"map not found: {map_path}")
+
+    classes_file = (
+        os.path.abspath(os.path.expanduser(args.classes_file))
+        if args.classes_file
+        else None
+    )
+    if classes_file is not None and not os.path.isfile(classes_file):
+        parser.error(f"classes file not found: {classes_file}")
+    class_names = load_class_names(classes_file)
 
     offline = bool(args.offline)
     bridge = None
@@ -2009,6 +2025,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             base_frame=args.base_frame,
             mission_event_topic=args.mission_event_topic,
             detection_topic=args.detection_topic,
+            class_names=class_names,
         )
         def _spin(node) -> None:
             try:
@@ -2034,6 +2051,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         quit_after=args.quit_after,
         demo_goal=args.demo_goal,
         tab=args.tab,
+        class_names=class_names,
     )
     try:
         root.mainloop()
