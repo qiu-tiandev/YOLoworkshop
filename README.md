@@ -12,3 +12,7 @@
 [3&emsp;Robot Behavior with Finite State Machine](docs/03_behavior.md)
 
 [4&emsp;Troubleshooting Guide](docs/04_Troubleshooting.md)
+
+[5&emsp;Path Planning with A*](docs/05_path_planning.md)
+
+[6&emsp;Mission Control GUI](docs/06_gui.md)

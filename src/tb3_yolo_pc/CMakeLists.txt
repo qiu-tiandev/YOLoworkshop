@@ -27,7 +27,19 @@ install(
 )
 
 install(
-  PROGRAMS scripts/map_annotations.py
+  PROGRAMS
+    scripts/map_annotations.py
+    scripts/planner.py
+    scripts/explore.py
+    scripts/nav_gui.py
+  DESTINATION lib/${PROJECT_NAME}
+)
+
+install(
+  FILES
+    scripts/astar.py
+    scripts/gui_nav.py
+    scripts/gui_ros.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
